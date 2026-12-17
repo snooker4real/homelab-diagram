@@ -33,15 +33,7 @@
         <a href="." class="reload">Reload the editor</a>
         <button type="button" class="dismiss" aria-label="Dismiss">×</button>
     </div>
-    <script>
-        // Plain http on another address than this computer's (http://nas:8080, a self-hosted container) is not a
-        // secure context: the browser leaves out crypto.subtle there. The .NET runtime's dotnet.js checks for it as
-        // soon as it loads, before any option is read, and stops ("This engine doesn't support crypto.subtle"),
-        // although it only uses it for the interpreter PGO cache, which is off. The editor doesn't use it either.
-        // An empty stand-in lets it start; HTTPS, localhost and 127.0.0.1 are unchanged.
-        if (!window.isSecureContext && window.crypto && !window.crypto.subtle)
-            Object.defineProperty(window.crypto, 'subtle', { value: {}, configurable: true });
-    </script>
+    <script src="js/crypto-shim.js"></script>
     <!-- js/boot.js starts it once this browser has what the .NET runtime needs, else says what is missing -->
     <script src="_framework/blazor.webassembly.js" autostart="false"></script>
     <script src="js/boot.js"></script>
