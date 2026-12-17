@@ -6,9 +6,8 @@
 # GITHUB_TOKEN starts no workflow by itself).
 name: Pages
 
+# local-lockdown fork: never publish automatically on push; manual dispatch only.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
   workflow_call:
 

@@ -8,9 +8,9 @@ using ModelContextProtocol.Server;
 namespace HomelabDiagram.Server.Mcp;
 
 /// <summary>
-/// How MCP runs on this server. Local mode: on, at <c>http://127.0.0.1:&lt;port&gt;/mcp</c>, gated by the Allow click in the
-/// tab. Hosted mode: only with a token of at least 16 characters (<c>HOMELAB_MCP_TOKEN</c>), which clients send as
-/// <c>Authorization: Bearer</c>.
+/// How MCP runs on this server. Local-lockdown fork: local mode only, at <c>http://127.0.0.1:&lt;port&gt;/mcp</c>, gated by
+/// the Allow click in the tab. Hosted mode never enables MCP: the endpoints are not mapped at all and any
+/// <c>HOMELAB_MCP_TOKEN</c> is ignored.
 /// </summary>
 /// <param name="LocalUrl">Local mode: the editor's address ("http://127.0.0.1:4780/"); null when hosted or when the URLs come
 /// from the configuration.</param>
@@ -19,7 +19,7 @@ public sealed record McpSettings(bool Hosted, string? Token, string? LocalUrl, s
     public const string TokenVariable = "HOMELAB_MCP_TOKEN";
 
     /// <summary>The server answers MCP and tabs connect for calls.</summary>
-    public bool Enabled => !Hosted || Token is not null;
+    public bool Enabled => !Hosted;
 
     /// <summary>The port local mode serves on (from <see cref="LocalUrl"/>), for the Host check; null when unknown.</summary>
     public int? Port => LocalUrl is not null && Uri.TryCreate(LocalUrl, UriKind.Absolute, out var u) ? u.Port : null;
@@ -29,7 +29,7 @@ public sealed record McpSettings(bool Hosted, string? Token, string? LocalUrl, s
 
     /// <summary>What an editor tab must say in its hello: hosted mode's token; null in local mode, where the Host and Origin
     /// checks and the Allow click are enough.</summary>
-    public string? TabToken => Hosted ? Token : null;
+    public string? TabToken => null;
 
     /// <summary><paramref name="given"/> is <paramref name="token"/>, compared in constant time (both hashed first, so not even
     /// the length shows).</summary>

@@ -11,7 +11,7 @@ using HomelabDiagram.Server.Mcp;
 //   --hosted         public server: listens on the configured URLs, no browser, no auto-shutdown
 //   --port <n>       fixed port
 //   --no-browser     don't open the browser (local mode)
-// MCP at /mcp (AI assistants drive the open tab, Server/Mcp): on in local mode; hosted only with HOMELAB_MCP_TOKEN set.
+// MCP at /mcp (AI assistants drive the open tab, Server/Mcp): local mode only; hosted mode never maps it (local-lockdown fork).
 //   --mcp-stdio [--url <mcp url>]   no server: MCP on stdin/stdout for Claude Desktop, relayed to the running editor's /mcp
 //                                   (default http://127.0.0.1:4780/mcp; the token from HOMELAB_MCP_TOKEN)
 
@@ -77,6 +77,22 @@ builder.Services.AddHomelabMcp(mcp);
 
 var app = builder.Build();
 
+// Local-lockdown fork: strict same-origin policy on every response. The editor must never talk to
+// anything but this server; ws:/wss: same-origin covers the lifetime/MCP sockets in local mode.
+app.Use(async (ctx, next) =>
+{
+    var headers = ctx.Response.Headers;
+    headers["Content-Security-Policy"] =
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
+        "img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws: wss:; worker-src 'self' blob:; " +
+        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+    headers["Referrer-Policy"] = "no-referrer";
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "SAMEORIGIN";
+    headers["Cross-Origin-Opener-Policy"] = "same-origin";
+    await next();
+});
+
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
 app.MapStaticAssets();
 app.MapGet("/api/ping", () => Results.Ok(new { app = "homelab-diagram", version }));
@@ -126,9 +142,8 @@ if (!hosted)
 else
 {
     // the logs of a container or service say which version runs
-    app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine(mcp.Enabled
-        ? $"Homelab Diagram {version} (hosted mode, MCP at /mcp with the token)"
-        : $"Homelab Diagram {version} (hosted mode)"));
+    app.Lifetime.ApplicationStarted.Register(() =>
+        Console.WriteLine($"Homelab Diagram {version} (hosted mode, local-lockdown: MCP disabled)"));
 }
 
 app.Run();

@@ -5,7 +5,7 @@ using HomelabDiagram.Core.Model;
 namespace HomelabDiagram.App.Services;
 
 /// <summary>Open/save .homelab.json files, the bundled example, and autosave to IndexedDB.</summary>
-public sealed class ProjectFiles(EditorState state, JsBridge js, IconService icons,
+public sealed class ProjectFiles(EditorState state, JsBridge js, IconService icons, HttpClient http,
     Microsoft.Extensions.Localization.IStringLocalizer<Resources.Strings> l)
 {
     private const string AutosaveKey = "autosave";
@@ -147,6 +147,31 @@ public sealed class ProjectFiles(EditorState state, JsBridge js, IconService ico
         Dirty = yaml; // an import isn't saved as a project file yet
         StatusChanged?.Invoke();
         return file.Name;
+    }
+
+    /// <summary>
+    /// Local-lockdown fork: on first start (no autosave), load a project file served next to the editor
+    /// by the same origin (<c>schema.homelab.json</c>), so a self-hosted editor opens on the owner's
+    /// diagram. Same-origin only; absent or invalid file simply means a new empty project.
+    /// </summary>
+    public async Task<bool> TryLoadLocalSchemaAsync()
+    {
+        try
+        {
+            using var resp = await http.GetAsync("schema.homelab.json");
+            if (!resp.IsSuccessStatusCode) return false;
+            var text = await resp.Content.ReadAsStringAsync();
+            if (!ProjectJson.LooksLikeProject(text)) return false;
+            state.Load(ProjectJson.Deserialize(text), "schema.homelab.json");
+            ImportWarnings = [];
+            Dirty = false;
+            StatusChanged?.Invoke();
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     /// <summary>The bundled examples: a lab with VLANs and a Proxmox server, and a small lab on one network.</summary>

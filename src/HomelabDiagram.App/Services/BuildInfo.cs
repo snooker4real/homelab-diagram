@@ -10,9 +10,6 @@ namespace HomelabDiagram.App.Services;
 /// </summary>
 public static class BuildInfo
 {
-    /// <summary>The preview of the next version on GitHub Pages (the release links to it).</summary>
-    public const string PreviewUrl = "https://goblinmine.github.io/homelab-diagram/next/";
-
     /// <summary>The release next to the preview: the preview lives in next/ under it.</summary>
     public const string ReleaseUrl = "../";
 

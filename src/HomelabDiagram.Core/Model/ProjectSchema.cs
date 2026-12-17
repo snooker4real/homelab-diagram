@@ -12,7 +12,7 @@ namespace HomelabDiagram.Core.Model;
 /// </summary>
 public static class ProjectSchema
 {
-    private const string Base = "https://raw.githubusercontent.com/Goblinmine/homelab-diagram/web-editor/schema/";
+    private const string Base = "urn:homelab-diagram:schema:"; // local-lockdown: identifier only, never fetched
 
     public const string Id = Base + "homelab-diagram.schema.json";
 

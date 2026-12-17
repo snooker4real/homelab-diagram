@@ -115,19 +115,13 @@ public class McpServerTests
     }
 
     [Fact]
-    public async Task Hosted_mode_wants_the_token_and_takes_any_host_name()
+    public async Task Hosted_mode_never_has_mcp_even_with_a_token()
     {
+        // local-lockdown fork: hosted mode does not map the MCP endpoints at all, token or not
         await using var app = await StartAsync(new McpSettings(true, Token, null, "test"));
         var http = Client(app, "http://diagram.example.com/");
-        var none = await http.SendAsync(Rpc("tools/list"));
-        Assert.Equal(HttpStatusCode.Unauthorized, none.StatusCode);
-        Assert.Equal("Bearer", none.Headers.WwwAuthenticate.ToString());
-        Assert.Equal(HttpStatusCode.Unauthorized, (await http.SendAsync(Rpc("tools/list", bearer: "0123456789abcdef-nope"))).StatusCode);
-        var ok = await http.SendAsync(Rpc("tools/list", bearer: Token));
-        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
-        Assert.Contains("list_templates", await ok.Content.ReadAsStringAsync());
-        // behind a proxy that ends TLS: the page is https, the request http, the host the same
-        Assert.Equal(HttpStatusCode.BadRequest, (await http.SendAsync(Get(Wire.SocketPath, "https://diagram.example.com"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await http.SendAsync(Rpc("tools/list", bearer: Token))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await http.SendAsync(Get(Wire.SocketPath, "http://diagram.example.com"))).StatusCode);
     }
 
     [Fact]
@@ -152,30 +146,6 @@ public class McpServerTests
         var text = await res.Content.ReadAsStringAsync();
         Assert.Contains("nas: device vault", text);
         Assert.DoesNotContain("\"isError\":true", text);
-    }
-
-    [Fact]
-    public async Task Hosted_mode_lets_a_tab_in_only_with_the_token()
-    {
-        await using var app = await StartAsync(new McpSettings(true, Token, null, "test"));
-        var sockets = app.GetTestServer().CreateWebSocketClient();
-        // anything on the network can send the editor's Origin: that alone must not make it a tab
-        sockets.ConfigureRequest = r => r.Headers.Origin = "http://diagram.example.com";
-        var url = new Uri("ws://diagram.example.com" + Wire.SocketPath);
-        foreach (var token in new[] { null, "0123456789abcdef-nope" })
-        {
-            using var fake = await sockets.ConnectAsync(url, CancellationToken.None);
-            await Send(fake, new WireHello { TabId = "fake", Token = token, Allowed = true, Focused = true, Visible = true });
-            Assert.Equal(WireError.Unauthorized, Assert.IsType<WireError>(await Receive(fake)).Code);
-            Assert.Equal(WebSocketMessageType.Close, (await fake.ReceiveAsync(new byte[256], CancellationToken.None)).MessageType);
-        }
-        var http = Client(app, "http://diagram.example.com/");
-        var call = await http.SendAsync(Rpc("tools/call", new { name = "find", arguments = new { query = "nas" } }, bearer: Token));
-        Assert.Contains("No editor tab is connected", await call.Content.ReadAsStringAsync());
-
-        using var tab = await sockets.ConnectAsync(url, CancellationToken.None);
-        await Send(tab, new WireHello { TabId = "t1", Token = Token, Allowed = true, Focused = true, Visible = true });
-        Assert.True(Assert.IsType<WireWelcome>(await Receive(tab)).Hosted);
     }
 
     private static async Task Send(WebSocket ws, WireMessage m) =>

@@ -84,10 +84,6 @@
                         <button type="button" role="menuitem" class="menu-item" @onclick="() => More(() => { _keys = true; return Task.CompletedTask; })"><span>@L["Keyboard and mouse"]</span><kbd>?</kbd></button>
                         @* about this build: its version, and the way to the other one (a new tab, so nothing here is left behind) *@
                         <div class="menu-sep" role="separator"></div>
-                        <a role="menuitem" class="menu-item" href="@(BuildInfo.IsPreview ? BuildInfo.ReleaseUrl : BuildInfo.PreviewUrl)" target="_blank" rel="noopener" @onclick="() => _more = false">
-                            <span>@(BuildInfo.IsPreview ? L["Open the release version"] : L["Try the preview of the next version"])</span>
-                            <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M17.5 14v4a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8A1.5 1.5 0 0 1 6 6.5h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        </a>
                         <p class="menu-version">@(BuildInfo.Commit is { } commit ? L["Version {0} ({1})", BuildInfo.Version, commit] : L["Version {0}", BuildInfo.Version])</p>
                     </div>
                 }
@@ -252,7 +248,7 @@
         State.Changed += Refresh;
         Files.StatusChanged += Refresh;
         Files.Start();
-        if (!await Files.RestoreAsync())
+        if (!await Files.RestoreAsync() && !await Files.TryLoadLocalSchemaAsync())
         {
             Files.New();
             // the preview's first start: the release's diagram can open here as a copy
